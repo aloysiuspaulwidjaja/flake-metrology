@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+data/
+weights/
+third_party/
+results/
+*.zip
+*.pth
+*.pt
+*.ckpt
+*.onnx
+.DS_Store

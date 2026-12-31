@@ -1,5 +1,12 @@
-"""Layer 3A: Overlap-aware tile stitching, inscribed device geometry, and clearances."""
+"""Layer 3: Overlap-aware stitching, inscribed device geometry, and marker-free finder cards."""
 
+from src.metrology.constellation import (
+    BulkLandmark,
+    ConstellationSignature,
+    extract_constellation,
+    relocalize_target_from_constellation,
+    render_finder_card,
+)
 from src.metrology.geometry import (
     DeviceSpec,
     FlakeMetrologyReport,
@@ -21,6 +28,8 @@ from src.metrology.stitcher import (
 )
 
 __all__ = [
+    "BulkLandmark",
+    "ConstellationSignature",
     "DeviceSpec",
     "FlakeMetrologyReport",
     "InscribedCircle",
@@ -35,5 +44,8 @@ __all__ = [
     "compute_max_inscribed_circle",
     "compute_max_inscribed_rectangle",
     "detect_bulk_obstacle_mask",
+    "extract_constellation",
+    "relocalize_target_from_constellation",
+    "render_finder_card",
     "resolve_pixel_size",
 ]

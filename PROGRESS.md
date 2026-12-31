@@ -136,14 +136,24 @@
   - Top real `1L` candidate (`MaskTerial + Layer 2B`): `7ffd8358-d` (`194.2 um^2`, beam `18.8x4.8 um`, Corbino `D=9.5 um`, bulk clr `219.5 um`, cleanliness `0.680`, usability `90.4`, `PASS`).
   - Saved `results/metrology/layer3a_metrics.json` and `results/metrology/layer3a_geometry_overlays.png` (2x3 visual proof grid, 150 DPI).
 
-## 10. Locked 6-Layer Architecture & Day 1–11 Roadmap
+## 10. Verified Day 7 Milestones (Jan 6)
+- **Layer 3B — Marker-Free Bulk-Landmark Constellations & 3-Zoom Cleanroom Finder Cards (`src/metrology/constellation.py`, `scripts/09_generate_finder_cards.py`):**
+  - Implemented `BulkLandmark`, `ConstellationSignature`, `extract_constellation`, proper 2D rigid Kabsch/Procrustes `relocalize_target_from_constellation` (`det(R) = +1`), and `render_finder_card` (150 DPI 3-zoom card with calibrated micron scale bars & bottom metrology spec strip).
+  - **Synthetic Stage-Rotation Relocalization Stress Test (`18` trials across `6` `K>=2` Top-10 flakes, `±180°` rot, `±500 px` trans, `σ=0.5 px` jitter, `3` distractors):**
+    - **`K=3` triangles (`12` trials): `12/12` (`100.0%`) `<2.0 px` success!** Mean error **`0.332 px` (`0.083 um`)**, max error **`0.913 px` (`0.228 um`)**, mean angle error **`0.052°`** (max `0.141°`).
+    - **`K=2` pairs (`6` trials): `1/6` (`16.7%`)** — proves `K>=3` non-collinear landmarks are strictly required for unambiguous marker-free relocalization (`4/5` failures are exact `178–180°` swap ambiguities with identical pairwise distance; `1` jitter-amplified short baseline `3.27 px`).
+    - Overall `K>=2`: `13/18` (`72.2%`).
+  - Rendered Top-5 Finder Cards (`card_rank01_7ffd8358.png` .. `card_rank05_7ffd8358.png`) + **Hero `FIG-07` (`results/finder_cards/hero_finder_card.png`)**: Rank #3 (`167ba62c-356`, `3` landmarks, `12.75x6.75 um` beam, `D=9.50 um` Corbino, `clr=13.3 um`, usability `90.0`, `SPEC PASS`, `nominal_0.25um_px`).
+  - Saved `results/finder_cards/constellation_metrics.json`.
+
+## 11. Locked 6-Layer Architecture & Day 1–11 Roadmap
 - [x] **Day 1 (Dec 31):** Native Windows GPU env + Zenodo data/weights + `scripts/01_inspect_data.py` EDA.
 - [x] **Day 2 (Jan 1):** `scripts/02_audit_duplicates.py` + **Layer 0** (`src/adapters/`) + **Layer 1** (`src/preflight/`) + MaskTerial GPU smoke test (`scripts/03_smoke_maskterial.py`). *(Note: private GitHub repo push tracked separately.)*
 - [x] **Day 3 (Jan 2):** **Layer 2A** PyTorch U-Net training (`scripts/04_train_unet.py`) + ONNX CPU export & latency benchmark (`scripts/05_export_onnx.py`).
 - [x] **Day 4 (Jan 3):** **Layer 2A** Unified `BaseDetector` wrapping MaskTerial GPU, 2DMatGMM, and U-Net GPU/ONNX + full leakage-free H/M/L & cross-setup benchmarks (`scripts/06a_verify_detectors.py`, `scripts/06_benchmark_detectors.py`, `FIG-05`).
 - [x] **Day 5 (Jan 4):** **Layer 2B** Sub-Flake Terrace & Cleanliness Decomposer (`src/terrace/`) + touching-terrace ablation (`scripts/07_ablate_terrace.py`, `FIG-06`).
 - [x] **Day 6 (Jan 5):** **Layer 3A** Overlap-aware tile stitcher + inscribed clean rectangles (beams) & circles (Corbino disks) + bulk-graphite clearance (`src/metrology/`, `scripts/08_verify_metrology.py`).
-- [ ] **Day 7 (Jan 6):** **Layer 3B** Marker-Free 3-Zoom Constellation Finder Cards (`src/metrology/finder_cards.py`).
+- [x] **Day 7 (Jan 6):** **Layer 3B** Marker-Free 3-Zoom Constellation Finder Cards (`src/metrology/constellation.py`, `scripts/09_generate_finder_cards.py`, `FIG-07`).
 - [ ] **Day 8 (Jan 7):** **Layer 4** Raman/AFM Active Verification Queue + Bootstrap Yield Analytics (`src/calibration/`).
 - [ ] **Day 9 (Jan 8):** Freeze all ablations (Layer 1 ON/OFF, Layer 2B ON/OFF) + zero-code `Real_hBN_Thin` transfer + publication figures (`scripts/08_run_ablations.py`).
 - [ ] **Day 10 (Jan 9):** **Layer 5** Static HTML Chip Report (`src/reporting/`) + Streamlit demo (`app.py`) + end-to-end CLI (`scripts/run_pipeline.py`).

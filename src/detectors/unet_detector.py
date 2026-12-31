@@ -1,8 +1,9 @@
-"""Reusable lightweight PyTorch & ONNX Runtime U-Net detectors for 5-class segmentation."""
+"""Reusable lightweight PyTorch & ONNX Runtime U-Net detectors implementing BaseDetector."""
 
 from __future__ import annotations
 
 import contextlib
+import time
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,8 @@ import segmentation_models_pytorch as smp
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+
+from src.detectors.base import BaseDetector, DetectionResult, semantic_mask_to_instances
 
 IMAGENET_MEAN: tuple[float, float, float] = (0.485, 0.456, 0.406)
 IMAGENET_STD: tuple[float, float, float] = (0.229, 0.224, 0.225)
@@ -73,7 +76,7 @@ def _softmax_chw(logits: np.ndarray) -> np.ndarray:
     return (exp / np.sum(exp, axis=0, keepdims=True)).astype(np.float32)
 
 
-class UnetFlakeDetector:
+class UnetFlakeDetector(BaseDetector):
     """Single-shot full-tile PyTorch inference wrapper for a trained U-Net checkpoint."""
 
     def __init__(
@@ -83,16 +86,24 @@ class UnetFlakeDetector:
         encoder_name: str | None = None,
         classes: int | None = None,
         use_amp: bool = True,
+        min_area_px: int = 50,
     ) -> None:
         self.checkpoint_path = Path(checkpoint_path)
         if not self.checkpoint_path.is_file():
             raise FileNotFoundError(f"Checkpoint not found: {self.checkpoint_path}")
 
-        self.device = torch.device(device)
-        self.use_amp = bool(use_amp and self.device.type == "cuda")
+        self._torch_device = torch.device(device)
+        self.device: str = self._torch_device.type
+        self.use_amp = bool(use_amp and self.device == "cuda")
+        self.min_area_px = int(min_area_px)
+        if self.device == "cuda":
+            self.name = "Unet-GPU-AMP" if self.use_amp else "Unet-GPU-FP32"
+        else:
+            self.name = "Unet-CPU"
+
         ckpt: Any = torch.load(
             str(self.checkpoint_path),
-            map_location=self.device,
+            map_location=self._torch_device,
             weights_only=False,
         )
 
@@ -112,16 +123,18 @@ class UnetFlakeDetector:
 
         self.encoder_name = enc
         self.classes = n_cls
-        self.model = build_unet_model(
+        self.model: nn.Module | None = build_unet_model(
             encoder_name=enc, encoder_weights=None, classes=n_cls
-        ).to(self.device)
+        ).to(self._torch_device)
         self.model.load_state_dict(state_dict)
         self.model.eval()
 
     @torch.inference_mode()
     def predict_logits(self, rgb_u8: np.ndarray) -> np.ndarray:
         """Run single-shot full-tile inference and return cropped float32 logits [C, H, W]."""
-        inp = preprocess_rgb_to_tensor(rgb_u8).unsqueeze(0).to(self.device, non_blocking=True)
+        if self.model is None:
+            raise RuntimeError("UnetFlakeDetector has been closed.")
+        inp = preprocess_rgb_to_tensor(rgb_u8).unsqueeze(0).to(self._torch_device, non_blocking=True)
         inp_pad, orig_h, orig_w = pad_to_multiple_of_32(inp)
 
         amp_ctx = (
@@ -142,7 +155,9 @@ class UnetFlakeDetector:
             pred_mask_u8: uint8 semantic mask [H, W] with values in 0..(classes-1)
             probs_f32:    float32 softmax probabilities [classes, H, W]
         """
-        inp = preprocess_rgb_to_tensor(rgb_u8).unsqueeze(0).to(self.device, non_blocking=True)
+        if self.model is None:
+            raise RuntimeError("UnetFlakeDetector has been closed.")
+        inp = preprocess_rgb_to_tensor(rgb_u8).unsqueeze(0).to(self._torch_device, non_blocking=True)
         inp_pad, orig_h, orig_w = pad_to_multiple_of_32(inp)
 
         amp_ctx = (
@@ -158,8 +173,34 @@ class UnetFlakeDetector:
         pred_mask_u8 = np.argmax(probs_f32, axis=0).astype(np.uint8)
         return pred_mask_u8, probs_f32
 
+    def predict(self, rgb_u8: np.ndarray) -> DetectionResult:
+        """Unified BaseDetector inference returning DetectionResult."""
+        if self.device == "cuda" and torch.cuda.is_available():
+            torch.cuda.synchronize()
+        t0 = time.perf_counter()
+        pred_mask_u8, probs_f32 = self.predict_mask(rgb_u8)
+        if self.device == "cuda" and torch.cuda.is_available():
+            torch.cuda.synchronize()
+        latency_ms = float((time.perf_counter() - t0) * 1000.0)
 
-class OnnxUnetFlakeDetector:
+        instances = semantic_mask_to_instances(
+            pred_mask_u8, probs=probs_f32, min_area_px=self.min_area_px
+        )
+        return DetectionResult(
+            detector_name=self.name,
+            semantic_mask=pred_mask_u8,
+            instances=instances,
+            latency_ms=latency_ms,
+            probs=probs_f32,
+            metadata={"encoder_name": self.encoder_name, "use_amp": self.use_amp},
+        )
+
+    def close(self) -> None:
+        self.model = None
+        super().close()
+
+
+class OnnxUnetFlakeDetector(BaseDetector):
     """Single-shot full-tile CPU inference wrapper using ONNX Runtime."""
 
     def __init__(
@@ -167,10 +208,15 @@ class OnnxUnetFlakeDetector:
         onnx_path: Path | str,
         intra_op_num_threads: int | None = None,
         inter_op_num_threads: int | None = None,
+        min_area_px: int = 50,
     ) -> None:
         self.onnx_path = Path(onnx_path)
         if not self.onnx_path.is_file():
             raise FileNotFoundError(f"ONNX model not found: {self.onnx_path}")
+
+        self.name = "Unet-ONNX-CPU"
+        self.device = "cpu"
+        self.min_area_px = int(min_area_px)
 
         sess_opts = ort.SessionOptions()
         if intra_op_num_threads is not None:
@@ -178,7 +224,7 @@ class OnnxUnetFlakeDetector:
         if inter_op_num_threads is not None:
             sess_opts.inter_op_num_threads = int(inter_op_num_threads)
 
-        self.session = ort.InferenceSession(
+        self.session: ort.InferenceSession | None = ort.InferenceSession(
             str(self.onnx_path),
             sess_options=sess_opts,
             providers=["CPUExecutionProvider"],
@@ -191,6 +237,8 @@ class OnnxUnetFlakeDetector:
 
     def predict_logits(self, rgb_u8: np.ndarray) -> np.ndarray:
         """Run ONNX CPU inference and return cropped float32 logits [C, H, W]."""
+        if self.session is None:
+            raise RuntimeError("OnnxUnetFlakeDetector has been closed.")
         inp, orig_h, orig_w = _preprocess_and_pad_np(rgb_u8)
         logits = self.session.run([self.output_name], {self.input_name: inp})[0]
         return np.ascontiguousarray(logits[0, :, :orig_h, :orig_w], dtype=np.float32)
@@ -206,3 +254,25 @@ class OnnxUnetFlakeDetector:
         probs_f32 = _softmax_chw(logits)
         pred_mask_u8 = np.argmax(probs_f32, axis=0).astype(np.uint8)
         return pred_mask_u8, probs_f32
+
+    def predict(self, rgb_u8: np.ndarray) -> DetectionResult:
+        """Unified BaseDetector inference returning DetectionResult."""
+        t0 = time.perf_counter()
+        pred_mask_u8, probs_f32 = self.predict_mask(rgb_u8)
+        latency_ms = float((time.perf_counter() - t0) * 1000.0)
+
+        instances = semantic_mask_to_instances(
+            pred_mask_u8, probs=probs_f32, min_area_px=self.min_area_px
+        )
+        return DetectionResult(
+            detector_name=self.name,
+            semantic_mask=pred_mask_u8,
+            instances=instances,
+            latency_ms=latency_ms,
+            probs=probs_f32,
+            metadata={"providers": self.providers},
+        )
+
+    def close(self) -> None:
+        self.session = None
+        super().close()

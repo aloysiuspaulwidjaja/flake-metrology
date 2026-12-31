@@ -146,7 +146,25 @@
   - Rendered Top-5 Finder Cards (`card_rank01_7ffd8358.png` .. `card_rank05_7ffd8358.png`) + **Hero `FIG-07` (`results/finder_cards/hero_finder_card.png`)**: Rank #3 (`167ba62c-356`, `3` landmarks, `12.75x6.75 um` beam, `D=9.50 um` Corbino, `clr=13.3 um`, usability `90.0`, `SPEC PASS`, `nominal_0.25um_px`).
   - Saved `results/finder_cards/constellation_metrics.json`.
 
-## 11. Locked 6-Layer Architecture & Day 1–11 Roadmap
+## 11. Verified Day 8 Milestones (Jan 7)
+- **Layer 4A — Statistical Yield Analytics & Process Optimization (`src/analytics/yield_analyzer.py`, `scripts/10_run_yield_and_queue.py`):**
+  - Implemented `BatchYieldSummary`, `RecipeComparisonResult`, vectorized exact `cliffs_delta`, and `YieldAnalyzer` (1,000-resample bootstrap 95% CIs `seed=42`, `scipy.stats.kruskal`, pairwise `scipy.stats.mannwhitneyu`, `scipy.stats.spearmanr`, CSV/JSON export with explicit `pixel_size_source="nominal_0.25um_px"`).
+  - **Real Cross-Setup GT Yield (leakage-free `eval_manifests.json`, `min_area_px=50`, nominal `0.25 um/px`):**
+    - `Real_GrapheneH` (`n=480`): `241` total `1L`, `162` usable `1L`, `50.2/100`, **`33.8 [27.7, 40.2]` usable/100**, med area `77.69 um^2`, mean beam `70.13 um^2`, touching `28.6%`, `K>=3` `83.0%`.
+    - `Real_GrapheneM_dedup` (`n=71`): `32` total `1L`, `16` usable `1L`, `45.1/100`, **`22.5 [11.3, 33.8]` usable/100**, med area `43.91 um^2`, mean beam `49.10 um^2`, touching `18.8%`, `K>=3` `96.9%`.
+    - `Real_GrapheneL_dedup300` (`n=300`): `222` total `1L`, `118` usable `1L`, `74.0/100`, **`39.3 [29.7, 48.0]` usable/100**, med area `47.53 um^2`, mean beam `48.51 um^2`, touching `27.0%`, `K>=3` `97.7%`.
+    - Kruskal-Wallis: `H = 1.676, p = 0.4325` (no statistically significant difference in *usable* monolayer yield per 100 tiles across setups despite `L` having more smaller `1L` flakes; pairwise `|Cliff's delta| <= 0.073`).
+  - **Synthetic Recipe Demo (SEPARATE unit test, strictly isolated from real Zenodo stats):** `passed=True` (`KW H = 32.30, p = 4.533e-07`, recovered `R4_140C_3mms`, Spearman `bake_temp_C rho = +0.313`, `peel_speed_mm_s rho = -0.313`, both `p = 1.03e-08`).
+- **Layer 4B — Active Raman/AFM Verification Queue (`src/analytics/active_queue.py`, `scripts/10_run_yield_and_queue.py`):**
+  - Strictly enforces `relocalization_ready = (k_landmarks >= 3)` (per Day 7 `K=3` vs `K=2` relocalization proof).
+  - Strictly sequential GPU run on `Real_GrapheneH_test_onnx100` (`100` strat. tiles): `MaskTerial + L2B + L3A/3B` (`46` candidates across `30` tiles, `Peak VRAM = 5,772.9 MB` / closed cleanly) -> `Unet-GPU-AMP + L2B` (`Peak VRAM = 1,001.4 MB`).
+  - Pool: `24/46` confirmed usable (`52.2%`), `10/46` model errors (`21.7%`; oracle: `gt_1L_purity >= 0.50` usable, `< 0.50` or `gt_bleed_ratio >= 0.15` error).
+  - **Exploitation (Usability):** **`5/5 (100%)` @ B=5, `10/10 (100%)` @ B=10, `15/15 (100%)` @ B=15**, `18/20 (90%)` @ B=20, `22/25 (88%)` @ B=25.
+  - **Hybrid Active (60/40):** `8/10 (80.0%, +42.7 min saved)`, `12/15 (80.0%, +64.0 min saved)`, **`17/20 (85.0%, +100.7 min saved)`** vs. Random `10.54 ± 1.75`! Immediately caught Rank #10 `8e2d9357-cea #3` (`gt_1L_purity = 0.00`, `mh = 2.02`, `disagr = 1.00`).
+  - **Honest error-discovery finding:** `Unet-GPU-AMP` FNs cause `detector_disagreement = 1.00` on several valid `MaskTerial` `1L` flakes (Ranks #3–#7, `gt_1L_purity = 0.89–0.97`, `mh = 0.75–1.19`), so raw 50/50 `disagreement + Mahalanobis` lagged Random on error catching (`1` vs `1.92–4.28` at `B=10–20`), whereas `mahalanobis_1L_dist` alone cleanly separated the FP (`2.02` vs `0.75–1.21`).
+  - Saved `results/analytics/layer4_metrics.json`, `results/analytics/flake_catalog_h100.csv`, `results/analytics/raman_verification_queue.csv` (Top-15 hybrid queue), and `results/analytics/yield_and_active_queue.png` (`FIG-08`, visually verified, zero overlap).
+
+## 12. Locked 6-Layer Architecture & Day 1–11 Roadmap
 - [x] **Day 1 (Dec 31):** Native Windows GPU env + Zenodo data/weights + `scripts/01_inspect_data.py` EDA.
 - [x] **Day 2 (Jan 1):** `scripts/02_audit_duplicates.py` + **Layer 0** (`src/adapters/`) + **Layer 1** (`src/preflight/`) + MaskTerial GPU smoke test (`scripts/03_smoke_maskterial.py`). *(Note: private GitHub repo push tracked separately.)*
 - [x] **Day 3 (Jan 2):** **Layer 2A** PyTorch U-Net training (`scripts/04_train_unet.py`) + ONNX CPU export & latency benchmark (`scripts/05_export_onnx.py`).
@@ -154,7 +172,7 @@
 - [x] **Day 5 (Jan 4):** **Layer 2B** Sub-Flake Terrace & Cleanliness Decomposer (`src/terrace/`) + touching-terrace ablation (`scripts/07_ablate_terrace.py`, `FIG-06`).
 - [x] **Day 6 (Jan 5):** **Layer 3A** Overlap-aware tile stitcher + inscribed clean rectangles (beams) & circles (Corbino disks) + bulk-graphite clearance (`src/metrology/`, `scripts/08_verify_metrology.py`).
 - [x] **Day 7 (Jan 6):** **Layer 3B** Marker-Free 3-Zoom Constellation Finder Cards (`src/metrology/constellation.py`, `scripts/09_generate_finder_cards.py`, `FIG-07`).
-- [ ] **Day 8 (Jan 7):** **Layer 4** Raman/AFM Active Verification Queue + Bootstrap Yield Analytics (`src/calibration/`).
+- [x] **Day 8 (Jan 7):** **Layer 4** Raman/AFM Active Verification Queue + Bootstrap Yield Analytics (`src/analytics/`, `scripts/10_run_yield_and_queue.py`, `FIG-08`).
 - [ ] **Day 9 (Jan 8):** Freeze all ablations (Layer 1 ON/OFF, Layer 2B ON/OFF) + zero-code `Real_hBN_Thin` transfer + publication figures (`scripts/08_run_ablations.py`).
 - [ ] **Day 10 (Jan 9):** **Layer 5** Static HTML Chip Report (`src/reporting/`) + Streamlit demo (`app.py`) + end-to-end CLI (`scripts/run_pipeline.py`).
 - [ ] **Day 11 (Jan 10):** Final polish, README with benchmark tables & hero figures, flip GitHub Private -> Public, update Aalto 4104 Motivation Letter (1 sentence + repo link).

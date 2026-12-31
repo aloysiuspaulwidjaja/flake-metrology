@@ -45,16 +45,58 @@
 ## 4. Non-Negotiable Engineering Guardrails
 1. **OpenCV 5.1.0 Laplacian:** Always cast grayscale to `np.float64` before `cv2.Laplacian(..., cv2.CV_64F)` (OpenCV 5.1.0 rejects `CV_32F -> CV_64F`).
 2. **Signed Float32 RGB Contrast:** Always convert `BGR -> RGB` and cast to `np.float32` before subtraction (prevents `uint8` underflow & preserves negative Blue contrast on hBN).
-3. **Windows Safety:** Never use Python `multiprocessing` (use `concurrent.futures.ThreadPoolExecutor` or sequential `tqdm`); always set `matplotlib.use("Agg")` and never call `plt.show()`.
-4. **Repo Imports:** Always add repo root (`Path(__file__).resolve().parents[1]`) to `sys.path` in scripts under `scripts/`.
-5. **Cross-Split Hygiene:** Run `scripts/02_audit_duplicates.py` before cross-domain benchmarking and apply `exclude_for_cross_domain_eval` from `results/eda/duplicate_audit.json`.
-6. **Speck Filtering:** Filter `< 50 px` mask specks on `Real_GrapheneL` during instance evaluation (contains `1 px` fragments).
-7. **U-Net Sampling:** Use flake-centered `512x512` crops (75% flake-jittered / 25% hard-negative bare substrate) + Dice + Focal/Weighted CE + AMP on RTX 3050 6GB.
+3. **MaskTerial Contract:** `MaskTerial.predict(...)` expects **`BGR uint8`** `(H, W, 3)` and returns `list[Flake]` with string `thickness` `"1".."4"` mapped directly to semantic mask IDs `1..4`. Convert `RGB -> BGR` solely at the MaskTerial call boundary; keep RGB for metrics and plots.
+4. **Windows Safety:** Never use Python `multiprocessing` (use `concurrent.futures.ThreadPoolExecutor` or sequential `tqdm`); always set `matplotlib.use("Agg")` and never call `plt.show()`.
+5. **Repo Imports:** Always add repo root (`Path(__file__).resolve().parents[1]`) to `sys.path` in scripts under `scripts/`.
+6. **Cross-Split Hygiene:** Always apply `exclude_for_cross_domain_eval` / `exclude_by_directed_pair` from `results/eda/duplicate_audit.json` during cross-domain benchmarking (`Real_GrapheneM` train has 100% overlap with `Real_GrapheneH`).
+7. **Speck Filtering:** Filter `< 50 px` mask specks on `Real_GrapheneL` during instance evaluation (contains `1 px` fragments).
+8. **U-Net Sampling:** Use flake-centered `512x512` crops (75% flake-jittered / 25% hard-negative bare substrate) + Dice + Focal/Weighted CE + AMP on RTX 3050 6GB.
+9. **VRAM Awareness:** MaskTerial `AMM_head` peaks at `5,772.9 MB` allocated / `7,288.0 MB` reserved on RTX 3050 6GB (spilling slightly into Windows shared memory); run single-stream sequential inference (`torch.inference_mode()`) and free cache between model runs on Day 4.
 
-## 5. Locked 6-Layer Architecture & Day 1–11 Roadmap
+## 5. Verified Day 2 Milestones (Jan 1)
+- **Cross-Split Duplicate Audit (`scripts/02_audit_duplicates.py`, `results/eda/duplicate_audit.json`):**
+  - Scanned `3,387` graphene images (`H/M/L`, train + test); **`0` within-split duplicates**.
+  - Cross-split leakage caught: `H vs M = 611` exact MD5 duplicates (`325/325` M train overlap with H; `164 tr-tr`, `165 tr-te`, `161 te-tr`, `121 te-te`); `H vs L = 293` shared stems (`0` MD5, `292` perceptual matches); `M vs L = 322` shared stems (`0` MD5, `321` perceptual matches).
+  - Unshared clean test tiles remaining: `198` (H), `42` (M), `1,082` (L).
+- **Layer 0 (`src/adapters/`) & Layer 1 (`src/preflight/`):**
+  - Implemented `ScanTile`, `ScanFolder`, `MicroscopeAdapter`, `ZenodoMaskTerialAdapter`, `fit_background_plane` (MAD-initialized 3-iter 2D quadratic + `2.0 sigma` clipping), `devignette_image`, signed `float32` `compute_optical_contrast`, and `OpticalPreflightGate`.
+  - Verified on 50 flake-containing test tiles/split (`scripts/02_verify_layer0_layer1.py`, `results/eda/preflight_metrics.json`, `results/eda/preflight_before_after.png`):
+    - Latency: `312.7–420.7 ms/tile` (mean; p95 `362.9–522.6 ms/tile`); Saturation pass `100.0%`; Focus pass `96.0%` (H), `84.0%` (M), `74.0%` (L), `100.0%` (hBN).
+    - Negative Blue contrast on `Real_hBN_Thin` preserved: `-0.0443 ± 0.0523` (naive) -> `-0.0456 ± 0.0526` (Layer 1).
+    - True MAD-inlier bare-substrate vignetting (excluding unlabeled bright bulk graphite/hBN flakes that carry `mask == 0` and caused the apparent `±5–8%` Day 1 ROI drop): H `+0.054% -> -0.034%`, M `+0.096% -> +0.011%`, L `-0.006% -> -0.158%`, hBN `+0.267% -> +0.099%` (63% mean reduction).
+- **MaskTerial GPU Smoke Test (`scripts/03_smoke_maskterial.py`, `results/benchmarks/maskterial_smoke.json`, `results/benchmarks/maskterial_smoke_grid.png`):**
+  - Stack: `SEG_M2F_GrapheneH` + `CLS_AMM_GrapheneH` + `PP_L2_material_agnostic` on RTX 3050 6GB (`torch 2.5.1+cu124`, CUDA).
+  - Model load: `2.69 s`, `179.9 MB` allocated after load.
+  - Note: `PP_L2_material_agnostic/model.joblib` emits a scikit-learn `1.5.1 -> 1.10.0` `InconsistentVersionWarning` but executes cleanly.
+  - Timed inference (5 `Real_GrapheneH` 1L test tiles, `seed=42`, 1 untimed warmup):
+    - Latency: **`1,090.7 ± 43.3 ms/tile`** (median `1,077.1`, range `1,053.0–1,172.6 ms`).
+    - Peak VRAM: **`5,772.9 MB` allocated** (`< 6,000 MB`), `7,288.0 MB` reserved.
+    - 1-Layer metrics: **mean IoU `0.754`, mean Dice `0.776`** (`pooled IoU 0.882`, `pooled Dice 0.937`; 4/5 tiles `IoU 0.889–0.975`, 1 missed faint flake `0.000`).
+    - Total instances (`1L/2L/3L/4L`): GT `7/6/1/1` vs. Pred `6/4/1/5`.
+
+## 6. Verified Day 3 Milestones (Jan 2)
+- **Day 3A — Lightweight ResNet18 U-Net (`src/detectors/unet_detector.py`, `scripts/04_train_unet.py`):**
+  - Stratified 85/15 split on `Real_GrapheneH/train` ONLY (`results/unet/train_val_split.json`): `372` train / `66` val (`0` overlap; `test` split untouched).
+  - Flake-centered `512x512` crops (`640`/epoch, `75%` flake-jittered with `2x` `1L` oversampling / `25%` random & hard-negative bare substrate), `0.5 CE(w=[0.1,3,2,2,2]) + 0.5 Dice(1..4)`, `AdamW(lr=3e-4)`, `CosineAnnealingLR`, `30` epochs AMP (`num_workers=0`).
+  - Best checkpoint (`weights/unet/best.pth`, `54.76 MB`, epoch `26/30`, full-tile `1200x1920` val):
+    - **`1L`: IoU `0.5362`, Dice `0.6981`** | `2L`: IoU `0.3514`, Dice `0.5201` | `3L`: IoU `0.3072`, Dice `0.4701` | `4L`: IoU `0.2470`, Dice `0.3961`.
+    - **Macro (`1L–4L`): IoU `0.3605`, Dice `0.5211`** | Selection score: `0.6096`.
+    - Peak train VRAM: `1,870.1 MB` allocated (`2,476.0 MB` reserved) | Train time: `1,441.2 s` (`24.02 min`).
+  - Outputs verified: `results/unet/train_metrics.json`, `results/unet/training_curves.png`, `results/unet/val_predictions_grid.png`.
+- **Day 3B — ONNX Export, Parity & Latency Benchmark (`scripts/05_export_onnx.py`, `results/unet/onnx_benchmark.json`):**
+  - Exported `weights/unet/unet_graphene.onnx` (`54.66 MB`, `opset 17`, dynamic `B/H/W`, `onnx.checker` passed in `3.45 s`).
+  - Numerical parity (`5` `Real_GrapheneH/val` tiles):
+    - PyTorch CPU FP32 vs ONNX CPU FP32: `max_diff=1.030e-04`, `mean_diff=1.017e-06`, **`100.00000%` pixel agreement**.
+    - PyTorch GPU AMP FP16 vs ONNX CPU FP32: `max_diff=1.712e-01`, `mean_diff=1.556e-03`, **`99.99972%` pixel agreement**.
+  - Full-tile (`1200x1920 -> 1216x1920`) latency & VRAM (`10` val tiles, `2` warmups; ORT `1.32.0`, `CPUExecutionProvider`, `cpu_count=16`, auto threads):
+    - **U-Net GPU (AMP FP16):** **`244.0 ± 13.6 ms/tile`** (`median 238.0`, `p95 268.1`, `4.10 FPS`, **`4.47x` vs MaskTerial GPU**), Peak VRAM **`993.4 MB`** alloc (`1,476 MB` resv).
+    - **U-Net GPU (FP32):** **`293.2 ± 24.5 ms/tile`** (`median 290.1`, `p95 330.2`, `3.41 FPS`, `3.72x`), Peak VRAM `960.5 MB` alloc (`1,508 MB` resv).
+    - **U-Net ONNX CPU (FP32):** **`1,208.1 ± 13.4 ms/tile`** (`median 1,204.5`, `p95 1,229.2`, `0.83 FPS`, `0.90x` vs MaskTerial GPU, **`0.0 MB` VRAM**).
+
+## 7. Locked 6-Layer Architecture & Day 1–11 Roadmap
 - [x] **Day 1 (Dec 31):** Native Windows GPU env + Zenodo data/weights + `scripts/01_inspect_data.py` EDA.
-- [ ] **Day 2 (Jan 1):** Private GitHub repo push + `scripts/02_audit_duplicates.py` + **Layer 0** (`src/adapters/`) + **Layer 1** (`src/preflight/`) + MaskTerial GPU smoke test (`scripts/03_smoke_maskterial.py`).
-- [ ] **Day 3 (Jan 2):** **Layer 2A** PyTorch U-Net training (`scripts/04_train_unet.py`) + ONNX CPU export & latency benchmark (`scripts/05_export_onnx.py`).
+- [x] **Day 2 (Jan 1):** `scripts/02_audit_duplicates.py` + **Layer 0** (`src/adapters/`) + **Layer 1** (`src/preflight/`) + MaskTerial GPU smoke test (`scripts/03_smoke_maskterial.py`). *(Note: private GitHub repo push tracked separately.)*
+- [x] **Day 3 (Jan 2):** **Layer 2A** PyTorch U-Net training (`scripts/04_train_unet.py`) + ONNX CPU export & latency benchmark (`scripts/05_export_onnx.py`).
 - [ ] **Day 4 (Jan 3):** **Layer 2A** Unified `BaseDetector` wrapping MaskTerial GPU, 2DMatGMM, and U-Net GPU/ONNX + full H/M/L & cross-setup benchmarks (`scripts/06_benchmark_detectors.py`).
 - [ ] **Day 5 (Jan 4):** **Layer 2B** Sub-Flake Terrace & Cleanliness Decomposer (`src/terrace/`) + touching-terrace ablation (`scripts/07_ablate_terrace.py`).
 - [ ] **Day 6 (Jan 5):** **Layer 3A** Overlap-aware tile stitcher + inscribed clean rectangles (beams) & circles (Corbino disks) + bulk-graphite clearance (`src/metrology/`).

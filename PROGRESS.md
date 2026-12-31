@@ -183,7 +183,20 @@
     - **Layer 3A thin-hBN metrology (nominal `0.25 um/px`):** `108` detected `class 1`, `86` usable (`79.6%`), mean beam `32.7 um^2`, mean Corbino `D = 5.15 um`, mean bulk clr `28.9 um`.
   - Saved `results/benchmarks/day9_ablations_hbn.json`, `weights/gmm/gmm_hbn_thin.json`, `results/benchmarks/cache_day9/*`, and `results/benchmarks/domain_shift_and_hbn.png` (`FIG-09`, visually verified, zero overlap).
 
-## 13. Locked 6-Layer Architecture & Day 1–11 Roadmap
+## 13. Verified Day 10 Milestones (Jan 9)
+- **Installed packages in `.venv`:** `streamlit 1.69.0`, `pytest 9.2.0` (verified clean alongside existing `torch`/`cv2`/`numpy`/`scipy`).
+- **Layer 5 — Static Offline HTML Cleanroom Chip Report (`src/reporting/html_report.py`, `src/reporting/__init__.py`):**
+  - `generate_chip_report_html(...)`: self-contained UTF-8 HTML5, inline CSS, zero external CDNs, base64-embedded PNG Finder Cards, 4 sections (Executive KPI Strip, Ranked Candidate & Raman/AFM Queue Table, Top Finder Cards Gallery, Provenance Footer).
+- **Unified End-to-End CLI (`scripts/run_pipeline.py`):**
+  - Supports `--input-dir`, `--max-tiles`, `--tile-stems`, `--detector {unet_onnx,unet_gpu,maskterial,gmm}`, `--material {graphene,hbn}`, `--pixel-size-um`, `--layer1-norm/--no-layer1-norm`, `--layer2b/--no-layer2b`, `--top-k-cards`, `--out-dir`, and `DeviceSpec` flags.
+  - **Smoke Test 1 (GPU `maskterial`, 5 curated `Real_GrapheneH` stems -> `results/pipeline_demo/`):** `24.2 s` | `1L = 7 (usable = 7, K>=3 = 3)` | `5` base64 Finder Cards | `peak_vram = 5,772.9 MB` | `chip_report.html` generated with `0` external CDNs.
+  - **Smoke Test 2 (CPU `unet_onnx`, `--max-tiles 2` -> `results/pipeline_demo_cpu/`):** `7.9 s` | `1L = 2 (usable = 2, K>=3 = 2)` | `2` base64 Finder Cards | **`peak_vram = 0.0 MB`** | `chip_report.html` generated with `0` external CDNs.
+- **Interactive Streamlit Demo (`app.py`):**
+  - Sample tile selector + PNG/JPG upload, detector switcher (`U-Net ONNX (CPU)` default, `U-Net GPU (AMP)`, `MaskTerial (GPU)`) with strict single-GPU VRAM safety (`prev.close()` + `gc.collect()` + `torch.cuda.empty_cache()`), Layer 1/2B toggles, `DeviceSpec` sliders, 3 tabs (Detection & Geometry Overlay, 3-Zoom Finder Card with PNG download, Layer 1 Signed Contrast Diagnostics). Passed `py_compile` and headless import check.
+- **Automated CPU-Only Pytest Suite (`tests/test_pipeline_core.py`):**
+  - Zero dependency on `data/raw/` or `weights/`; **`6 passed in 6.82s`** (signed negative hBN Blue contrast + float64 Laplacian, exact inscribed circle/rotated rect `<2%`, overlap stitcher `raw=4->dedup=1`, `K=3` rigid relocalization `<2 px` & `det(R)=+1`, `YieldAnalyzer` + `ActiveVerificationQueue`, offline HTML report).
+
+## 14. Locked 6-Layer Architecture & Day 1–11 Roadmap
 - [x] **Day 1 (Dec 31):** Native Windows GPU env + Zenodo data/weights + `scripts/01_inspect_data.py` EDA.
 - [x] **Day 2 (Jan 1):** `scripts/02_audit_duplicates.py` + **Layer 0** (`src/adapters/`) + **Layer 1** (`src/preflight/`) + MaskTerial GPU smoke test (`scripts/03_smoke_maskterial.py`). *(Note: private GitHub repo push tracked separately.)*
 - [x] **Day 3 (Jan 2):** **Layer 2A** PyTorch U-Net training (`scripts/04_train_unet.py`) + ONNX CPU export & latency benchmark (`scripts/05_export_onnx.py`).
@@ -193,5 +206,5 @@
 - [x] **Day 7 (Jan 6):** **Layer 3B** Marker-Free 3-Zoom Constellation Finder Cards (`src/metrology/constellation.py`, `scripts/09_generate_finder_cards.py`, `FIG-07`).
 - [x] **Day 8 (Jan 7):** **Layer 4** Raman/AFM Active Verification Queue + Bootstrap Yield Analytics (`src/analytics/`, `scripts/10_run_yield_and_queue.py`, `FIG-08`).
 - [x] **Day 9 (Jan 8):** Freeze all ablations (Layer 1 ON/OFF, Layer 2B sweep) + zero-code `Real_hBN_Thin` transfer + publication figures (`scripts/11_ablate_domain_and_hbn.py`, `FIG-09`).
-- [ ] **Day 10 (Jan 9):** **Layer 5** Static HTML Chip Report (`src/reporting/`) + Streamlit demo (`app.py`) + end-to-end CLI (`scripts/run_pipeline.py`).
+- [x] **Day 10 (Jan 9):** **Layer 5** Static HTML Chip Report (`src/reporting/`) + Streamlit demo (`app.py`) + end-to-end CLI (`scripts/run_pipeline.py`) + CPU-only pytest suite (`tests/test_pipeline_core.py`).
 - [ ] **Day 11 (Jan 10):** Final polish, README with benchmark tables & hero figures, flip GitHub Private -> Public, update Aalto 4104 Motivation Letter (1 sentence + repo link).

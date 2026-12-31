@@ -125,13 +125,24 @@
     - **`MaskTerial` (Strat-100):** `1L IoU 0.7725 -> 0.7285`, `1L Dice 0.8717 -> 0.8429`, `P 0.854 -> 0.902`, `R 0.890 -> 0.792`, **`bleed 2.50% -> 0.04% (-98.4%)`**, `cleanliness 0.497 -> 0.565`, `empty FP 5.9% -> 5.9%`.
   - Saved `results/benchmarks/terrace_ablation.json` and `results/benchmarks/terrace_ablation.png` (`FIG-06`, visually verified: surgical 1L/2L terrace splits on `MaskTerial` rows 3–4, `bleed 27.6% -> 0.4%` and `16.1% -> 0.5%`).
 
-## 9. Locked 6-Layer Architecture & Day 1–11 Roadmap
+## 9. Verified Day 6 Milestones (Jan 5)
+- **Scale Metadata Audit:** None of the `meta_data/*.json` files in Zenodo 15765514 record physical `pixel_size_um` or objective magnification; Layer 3A explicitly uses `resolve_pixel_size` with documented nominal fallback `0.25 um/px` (`pixel_size_source="nominal_0.25um_px"`).
+- **Layer 3A — Inscribed Device Geometry, Clearances & Overlap Stitcher (`src/metrology/geometry.py`, `src/metrology/stitcher.py`, `scripts/08_verify_metrology.py`):**
+  - Exact L2 distance-transform `compute_max_inscribed_circle` (Corbino disk) + Numba monotonic-stack rotated `compute_max_inscribed_rectangle` (`0..170 deg`, step `10 deg`, strict containment check) + Layer 1 bulk-obstacle detection + Euclidean bulk & terrace clearances + transparent `0..100` `usability_score`.
+  - **Part A — OverlapTileStitcher 2x2 Synthetic Stress Test (15% overlap, 3 large real 1L tiles):** **`3/3 PASS`** — `raw=4 -> dedup=1` (zero double-counting), `crossed_seam=True`, **`0.00%` error** across area, inscribed beam area, and Corbino diameter (`max_shift=0.00 px` via `cv2.phaseCorrelate`).
+  - **Part B — Table C Inscribed Device Metrology (`Real_GrapheneH/test`, `59` Touching-1L tiles, nominal `0.25 um/px`):**
+    - `MaskTerial` OFF -> ON: `80 -> 74` total 1L, `50 -> 47` usable 1L, **GT purity `84.0% -> 89.4%`**, mean usable beam **`49.74 -> 50.87 um^2`**, mean Corbino D **`6.24 -> 6.28 um`**, usability `77.2 -> 78.3`.
+    - `Unet-GPU-AMP` OFF -> ON: `244 -> 123` total 1L, `83 -> 41` usable 1L, **GT purity `39.8% -> 78.0%` (`+38.2 pts`)**, mean usable beam **`54.53 -> 65.56 um^2` (`+20.2%`)**, mean Corbino D `4.23 -> 4.14 um`.
+  - Top real `1L` candidate (`MaskTerial + Layer 2B`): `7ffd8358-d` (`194.2 um^2`, beam `18.8x4.8 um`, Corbino `D=9.5 um`, bulk clr `219.5 um`, cleanliness `0.680`, usability `90.4`, `PASS`).
+  - Saved `results/metrology/layer3a_metrics.json` and `results/metrology/layer3a_geometry_overlays.png` (2x3 visual proof grid, 150 DPI).
+
+## 10. Locked 6-Layer Architecture & Day 1–11 Roadmap
 - [x] **Day 1 (Dec 31):** Native Windows GPU env + Zenodo data/weights + `scripts/01_inspect_data.py` EDA.
 - [x] **Day 2 (Jan 1):** `scripts/02_audit_duplicates.py` + **Layer 0** (`src/adapters/`) + **Layer 1** (`src/preflight/`) + MaskTerial GPU smoke test (`scripts/03_smoke_maskterial.py`). *(Note: private GitHub repo push tracked separately.)*
 - [x] **Day 3 (Jan 2):** **Layer 2A** PyTorch U-Net training (`scripts/04_train_unet.py`) + ONNX CPU export & latency benchmark (`scripts/05_export_onnx.py`).
 - [x] **Day 4 (Jan 3):** **Layer 2A** Unified `BaseDetector` wrapping MaskTerial GPU, 2DMatGMM, and U-Net GPU/ONNX + full leakage-free H/M/L & cross-setup benchmarks (`scripts/06a_verify_detectors.py`, `scripts/06_benchmark_detectors.py`, `FIG-05`).
 - [x] **Day 5 (Jan 4):** **Layer 2B** Sub-Flake Terrace & Cleanliness Decomposer (`src/terrace/`) + touching-terrace ablation (`scripts/07_ablate_terrace.py`, `FIG-06`).
-- [ ] **Day 6 (Jan 5):** **Layer 3A** Overlap-aware tile stitcher + inscribed clean rectangles (beams) & circles (Corbino disks) + bulk-graphite clearance (`src/metrology/`).
+- [x] **Day 6 (Jan 5):** **Layer 3A** Overlap-aware tile stitcher + inscribed clean rectangles (beams) & circles (Corbino disks) + bulk-graphite clearance (`src/metrology/`, `scripts/08_verify_metrology.py`).
 - [ ] **Day 7 (Jan 6):** **Layer 3B** Marker-Free 3-Zoom Constellation Finder Cards (`src/metrology/finder_cards.py`).
 - [ ] **Day 8 (Jan 7):** **Layer 4** Raman/AFM Active Verification Queue + Bootstrap Yield Analytics (`src/calibration/`).
 - [ ] **Day 9 (Jan 8):** Freeze all ablations (Layer 1 ON/OFF, Layer 2B ON/OFF) + zero-code `Real_hBN_Thin` transfer + publication figures (`scripts/08_run_ablations.py`).

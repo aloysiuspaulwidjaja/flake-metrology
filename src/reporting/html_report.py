@@ -326,9 +326,8 @@ def generate_chip_report_html(
       background: #f8fafc;
       font-weight: 600;
       color: #334155;
-      font-size: 0.78rem;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
+      font-size: 0.80rem;
+      letter-spacing: 0.02em;
     }}
     tr:last-child td {{ border-bottom: none; }}
     tr:hover td {{ background: #f8fbfa; }}

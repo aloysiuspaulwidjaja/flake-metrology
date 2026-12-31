@@ -5,9 +5,14 @@ data/
 weights/
 third_party/
 results/
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+*.log
 *.zip
 *.pth
 *.pt
 *.ckpt
 *.onnx
 .DS_Store
+PROGRESS.md

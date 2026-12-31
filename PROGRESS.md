@@ -164,7 +164,26 @@
   - **Honest error-discovery finding:** `Unet-GPU-AMP` FNs cause `detector_disagreement = 1.00` on several valid `MaskTerial` `1L` flakes (Ranks #3–#7, `gt_1L_purity = 0.89–0.97`, `mh = 0.75–1.19`), so raw 50/50 `disagreement + Mahalanobis` lagged Random on error catching (`1` vs `1.92–4.28` at `B=10–20`), whereas `mahalanobis_1L_dist` alone cleanly separated the FP (`2.02` vs `0.75–1.21`).
   - Saved `results/analytics/layer4_metrics.json`, `results/analytics/flake_catalog_h100.csv`, `results/analytics/raman_verification_queue.csv` (Top-15 hybrid queue), and `results/analytics/yield_and_active_queue.png` (`FIG-08`, visually verified, zero overlap).
 
-## 12. Locked 6-Layer Architecture & Day 1–11 Roadmap
+## 12. Verified Day 9 Milestones (Jan 8)
+- **Zero-Code Cross-Setup Ablations & `Real_hBN_Thin` Transfer (`scripts/11_ablate_domain_and_hbn.py`, zero `src/` edits):**
+  - **Part A — Layer 1 Flat-Field Chromatic Normalization Ablation (`OFF` vs. `ON`, Table B):**
+    - Leakage-free `ref_bg_rgb = [114.51, 105.30, 163.24]` computed strictly across the `372` `Real_GrapheneH/train` tiles (`~326–339 ms/tile` Layer 1 overhead).
+    - **`MaskTerial` (`H -> M dedup, n=71`):** `1L IoU 0.6736 -> 0.6887 (+0.0151)`, `1L Dice 0.8050 -> 0.8157 (+0.0107)`, `Macro F1 0.7594 -> 0.7731 (+0.0137)`, **`Empty FP 12.5% -> 6.2% (-6.2 pp)`**.
+    - **`MaskTerial` (`H -> L dedup300, n=300`):** `1L IoU 0.7573 -> 0.7660 (+0.0087)`, `1L Dice 0.8619 -> 0.8675 (+0.0056)`, `Macro F1 0.7196 -> 0.7260 (+0.0065)`, **`Empty FP 3.4% -> 2.3% (-1.1 pp)`**.
+    - **`Unet-GPU-AMP` (`H -> M dedup, n=71`):** `1L IoU 0.4239 -> 0.4186 (-0.0053)`, `1L Dice 0.5955 -> 0.5902 (-0.0053)`, `Macro F1 0.5327 -> 0.5538 (+0.0211)`, `Empty FP 43.8% -> 50.0% (+6.2 pp)`.
+    - **`Unet-GPU-AMP` (`H -> L dedup300, n=300`):** **`1L IoU 0.4141 -> 0.5894 (+0.1753)`**, **`1L Dice 0.5857 -> 0.7417 (+0.1560)`**, **`Macro F1 0.4087 -> 0.5945 (+0.1858)`**, `Empty FP 19.5% -> 21.8% (+2.3 pp)`.
+  - **Part B — Layer 2B `mahalanobis_max` Operating-Point Sweep (`MaskTerial`, `59` Touching-1L tiles, `75` GT instances):**
+    - `OFF (raw)`: `1L IoU 0.6517`, `Dice 0.7891`, `P 0.892 / R 0.707`, `Bleed 1.96%`, `Merge Contam 8.6%`.
+    - `mahalanobis_max in [2.5, 3.5, 4.5, 6.0]`: identical `1L IoU 0.6282`, `Dice 0.7716`, `P 0.910 / R 0.670`, `Bleed 0.76%`, `Merge Contam 4.7%`, `22` splits / `3` rejected / `28` specks.
+    - `inf (Stage C only, min_rg_contrast=-1e9)`: `1L IoU 0.6283`, `Dice 0.7717`, `P 0.910 / R 0.670`, **`Bleed 0.75% (-61.7%)`**, **`Merge Contam 4.5% (-47.7%)`**, `22` splits / `0` rejected / `28` specks. Cleanly proves ~100% of the `3.7 pp` recall drop comes from Stage C (bimodal split + opening trim), not Stage B rejection.
+  - **Part C — Zero-Code `Real_hBN_Thin` Transfer (full `62`-tile test split, classes `0..3`):**
+    - **Signed Blue Contrast Audit (`C_B = (bg_B - img_B) / max(bg_B, 1.0)`):** `1L` `med = -0.0353` (`89.3%` neg, `min = -0.6460`), `2L` `med = -0.2374` (`99.5%` neg), `3L` `med = -0.4284` (`99.8%` neg) — zero `uint8` underflow.
+    - **`MaskTerial-hBN` (`M2F + CLS_AMM_hBN_Thin [GMM head] + PP_L2`):** `1L IoU 0.3332`, `1L Dice 0.4999` (`P 0.364 / R 0.800`), `2L Dice 0.7860`, `3L Dice 0.6225`, **`Macro F1 (1–3L) 0.6362`**, **`Bin >=1L Dice 0.6105`**, `Empty FP 71.4%`, `1,081.8 ms/tile`, `5,772.9 MB` VRAM (`0` unexpected labels).
+    - **`2DMatGMM-hBN` (4-class fit on `73` train tiles, `weights/gmm/gmm_hbn_thin.json`, no FP LR):** `1L IoU 0.0063`, `1L Dice 0.0125` (`P 0.006 / R 0.776`), `Macro F1 0.2648`, `Empty FP 100.0%`, `5,166.6 ms/tile`, `0.0 MB` VRAM.
+    - **Layer 3A thin-hBN metrology (nominal `0.25 um/px`):** `108` detected `class 1`, `86` usable (`79.6%`), mean beam `32.7 um^2`, mean Corbino `D = 5.15 um`, mean bulk clr `28.9 um`.
+  - Saved `results/benchmarks/day9_ablations_hbn.json`, `weights/gmm/gmm_hbn_thin.json`, `results/benchmarks/cache_day9/*`, and `results/benchmarks/domain_shift_and_hbn.png` (`FIG-09`, visually verified, zero overlap).
+
+## 13. Locked 6-Layer Architecture & Day 1–11 Roadmap
 - [x] **Day 1 (Dec 31):** Native Windows GPU env + Zenodo data/weights + `scripts/01_inspect_data.py` EDA.
 - [x] **Day 2 (Jan 1):** `scripts/02_audit_duplicates.py` + **Layer 0** (`src/adapters/`) + **Layer 1** (`src/preflight/`) + MaskTerial GPU smoke test (`scripts/03_smoke_maskterial.py`). *(Note: private GitHub repo push tracked separately.)*
 - [x] **Day 3 (Jan 2):** **Layer 2A** PyTorch U-Net training (`scripts/04_train_unet.py`) + ONNX CPU export & latency benchmark (`scripts/05_export_onnx.py`).
@@ -173,6 +192,6 @@
 - [x] **Day 6 (Jan 5):** **Layer 3A** Overlap-aware tile stitcher + inscribed clean rectangles (beams) & circles (Corbino disks) + bulk-graphite clearance (`src/metrology/`, `scripts/08_verify_metrology.py`).
 - [x] **Day 7 (Jan 6):** **Layer 3B** Marker-Free 3-Zoom Constellation Finder Cards (`src/metrology/constellation.py`, `scripts/09_generate_finder_cards.py`, `FIG-07`).
 - [x] **Day 8 (Jan 7):** **Layer 4** Raman/AFM Active Verification Queue + Bootstrap Yield Analytics (`src/analytics/`, `scripts/10_run_yield_and_queue.py`, `FIG-08`).
-- [ ] **Day 9 (Jan 8):** Freeze all ablations (Layer 1 ON/OFF, Layer 2B ON/OFF) + zero-code `Real_hBN_Thin` transfer + publication figures (`scripts/08_run_ablations.py`).
+- [x] **Day 9 (Jan 8):** Freeze all ablations (Layer 1 ON/OFF, Layer 2B sweep) + zero-code `Real_hBN_Thin` transfer + publication figures (`scripts/11_ablate_domain_and_hbn.py`, `FIG-09`).
 - [ ] **Day 10 (Jan 9):** **Layer 5** Static HTML Chip Report (`src/reporting/`) + Streamlit demo (`app.py`) + end-to-end CLI (`scripts/run_pipeline.py`).
 - [ ] **Day 11 (Jan 10):** Final polish, README with benchmark tables & hero figures, flip GitHub Private -> Public, update Aalto 4104 Motivation Letter (1 sentence + repo link).

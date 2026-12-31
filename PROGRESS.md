@@ -93,11 +93,32 @@
     - **U-Net GPU (FP32):** **`293.2 ± 24.5 ms/tile`** (`median 290.1`, `p95 330.2`, `3.41 FPS`, `3.72x`), Peak VRAM `960.5 MB` alloc (`1,508 MB` resv).
     - **U-Net ONNX CPU (FP32):** **`1,208.1 ± 13.4 ms/tile`** (`median 1,204.5`, `p95 1,229.2`, `0.83 FPS`, `0.90x` vs MaskTerial GPU, **`0.0 MB` VRAM**).
 
-## 7. Locked 6-Layer Architecture & Day 1–11 Roadmap
+## 7. Verified Day 4 Milestones (Jan 3)
+- **Day 4A — Unified `BaseDetector` Contract & 2DMatGMM Fit (`src/detectors/base.py`, `maskterial_detector.py`, `gmm_detector.py`, `scripts/06a_verify_detectors.py`):**
+  - Unified `FlakeInstance`, `DetectionResult`, `BaseDetector` (`predict` + `close`), and `semantic_mask_to_instances(min_area_px=50)` across all 4 detectors (`2DMatGMM`, `MaskTerial`, `Unet-GPU-AMP`, `Unet-ONNX-CPU`).
+  - Reused `third_party/2DMatGMM` Numba kernels (`get_mean_background_values_numba`, `calculate_contrast_image`, `_generate_mh_distance_map_from_contrast_image`) and L2 FP logistic regression; adapted supervised 5-class (`0=BG, 1..4=layers`) Gaussian fit strictly on `372` `Real_GrapheneH/train` tiles (`weights/gmm/gmm_graphene_h.json`).
+  - Sequential val smoke check (`results/benchmarks/detectors_smoke_val.json`, 5 `1L` val tiles): all contract assertions passed, zero VRAM contention.
+- **Day 4B — Full Leakage-Free Multi-Split Test Benchmark & `FIG-05` (`scripts/06_benchmark_detectors.py`, `results/benchmarks/detector_benchmarks.json`, `results/benchmarks/detector_pareto_plot.png`):**
+  - Deterministic manifests saved to `results/benchmarks/eval_manifests.json` (`seed=42`, applying `duplicate_audit.json` directed exclusions):
+    - `Real_GrapheneH_test_all`: `480` (`170` 1L / `228` 2–4L / `82` empty)
+    - `Real_GrapheneH_test_onnx100`: `100` stratified (`35` / `48` / `17`)
+    - `Real_GrapheneM_test_dedup`: `71` remaining (`286/357` excluded; `25` / `30` / `16`)
+    - `Real_GrapheneL_test_dedup300`: `300` stratified from `1,111` clean pool (`251/1,362` excluded; `120` / `93` / `87`)
+  - In-domain `Real_GrapheneH/test` results:
+    - **`2DMatGMM` (CPU, n=480):** `1L IoU 0.3344`, `1L Dice 0.5012` (`P 0.343 / R 0.929`), `Macro F1 0.6091`, `241/1,498` GT/Pred 1L inst, `67.1%` empty FP, `823.1 ± 705.4 ms/tile`, `0.0 MB` VRAM.
+    - **`Unet-GPU-AMP` (RTX 3050, n=480):** `1L IoU 0.4132`, `1L Dice 0.5848` (`P 0.447 / R 0.847`), `Macro F1 0.4678`, `241/935` GT/Pred 1L inst, `25.6%` empty FP, **`249.9 ± 19.9 ms/tile` (`4.17x` vs MaskTerial)**, **`993.4 MB` VRAM**.
+    - **`Unet-ONNX-CPU` (CPU ORT, n=100 strat.):** `1L IoU 0.4371`, `1L Dice 0.6083` (`P 0.466 / R 0.877`), `Macro F1 0.4865`, `47/176` GT/Pred 1L inst, `23.5%` empty FP, `1,226.7 ± 52.4 ms/tile`, **`0.0 MB` VRAM**.
+    - **`MaskTerial` (RTX 3050, n=480):** **`1L IoU 0.7762`, `1L Dice 0.8740`** (`P 0.890 / R 0.858`), **`Macro F1 0.7574`**, **`241/250` GT/Pred 1L inst**, **`3.7%` empty FP**, `1,041.1 ± 40.4 ms/tile`, `5,772.9 MB` VRAM.
+  - Leakage-free cross-setup `1L` Dice (`H -> H` / `H -> M dedup n=71` / `H -> L dedup n=300`):
+    - `2DMatGMM`: `0.5012` / `0.2600` (`75.0%` empty FP) / `0.4636` (`72.4%` empty FP)
+    - `Unet-GPU-AMP`: `0.5848` / **`0.5955`** (`43.8%` empty FP) / **`0.5857`** (`19.5%` empty FP) — flat across all 3 setups!
+    - `MaskTerial`: **`0.8740`** / **`0.8050`** (`12.5%` empty FP) / **`0.8619`** (`3.4%` empty FP)
+
+## 8. Locked 6-Layer Architecture & Day 1–11 Roadmap
 - [x] **Day 1 (Dec 31):** Native Windows GPU env + Zenodo data/weights + `scripts/01_inspect_data.py` EDA.
 - [x] **Day 2 (Jan 1):** `scripts/02_audit_duplicates.py` + **Layer 0** (`src/adapters/`) + **Layer 1** (`src/preflight/`) + MaskTerial GPU smoke test (`scripts/03_smoke_maskterial.py`). *(Note: private GitHub repo push tracked separately.)*
 - [x] **Day 3 (Jan 2):** **Layer 2A** PyTorch U-Net training (`scripts/04_train_unet.py`) + ONNX CPU export & latency benchmark (`scripts/05_export_onnx.py`).
-- [ ] **Day 4 (Jan 3):** **Layer 2A** Unified `BaseDetector` wrapping MaskTerial GPU, 2DMatGMM, and U-Net GPU/ONNX + full H/M/L & cross-setup benchmarks (`scripts/06_benchmark_detectors.py`).
+- [x] **Day 4 (Jan 3):** **Layer 2A** Unified `BaseDetector` wrapping MaskTerial GPU, 2DMatGMM, and U-Net GPU/ONNX + full leakage-free H/M/L & cross-setup benchmarks (`scripts/06a_verify_detectors.py`, `scripts/06_benchmark_detectors.py`, `FIG-05`).
 - [ ] **Day 5 (Jan 4):** **Layer 2B** Sub-Flake Terrace & Cleanliness Decomposer (`src/terrace/`) + touching-terrace ablation (`scripts/07_ablate_terrace.py`).
 - [ ] **Day 6 (Jan 5):** **Layer 3A** Overlap-aware tile stitcher + inscribed clean rectangles (beams) & circles (Corbino disks) + bulk-graphite clearance (`src/metrology/`).
 - [ ] **Day 7 (Jan 6):** **Layer 3B** Marker-Free 3-Zoom Constellation Finder Cards (`src/metrology/finder_cards.py`).

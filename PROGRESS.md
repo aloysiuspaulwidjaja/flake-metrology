@@ -114,12 +114,23 @@
     - `Unet-GPU-AMP`: `0.5848` / **`0.5955`** (`43.8%` empty FP) / **`0.5857`** (`19.5%` empty FP) — flat across all 3 setups!
     - `MaskTerial`: **`0.8740`** / **`0.8050`** (`12.5%` empty FP) / **`0.8619`** (`3.4%` empty FP)
 
-## 8. Locked 6-Layer Architecture & Day 1–11 Roadmap
+## 8. Verified Day 5 Milestones (Jan 4)
+- **Layer 2B — Sub-Flake Terrace & Cleanliness Decomposer (`src/terrace/decomposer.py`, `scripts/07_ablate_terrace.py`):**
+  - Leakage-free `1L` signed-RGB contrast profile calibrated strictly on `372` `Real_GrapheneH/train` tiles (`weights/terrace/terrace_profile_graphene_h.json`): `step_L2 = 0.1366`, `mahalanobis_max = 2.5`, `split_std_thresh = 0.04` (selected on `Real_GrapheneH/val`, 66 tiles).
+  - Exact `Real_GrapheneH/test` touching-1L subset matched Day 1 EDA identically: **`59` tiles (`75` touching GT `1L` instances `>= 50 px`)**; `union = 148` tiles with `Real_GrapheneH_test_onnx100`.
+  - **Honest val-tuning note:** All grid points `(mh ∈ {2.5,3.0,3.5}, std ∈ {0.04,0.05})` triggered `recall_drop ≥ 5%` (`obj = -1.0`), so the grid fell through to the first entry (`mh=2.5, std=0.04`). This sharply improved precision, bleed, and cleanliness with a transparent recall tradeoff:
+    - **`Unet-GPU-AMP` (+`139.9 ms/tile` L2B, Touching 59):** `1L IoU 0.4575 -> 0.5632 (+0.106)`, `1L Dice 0.6278 -> 0.7206 (+9.3 pts)`, `P 0.530 -> 0.842`, `R 0.769 -> 0.630`, **`bleed 15.12% -> 3.13% (-79.3%)`**, **`merge contam 31.4% -> 12.3% (-60.8%)`**, `cleanliness 0.426 -> 0.490` (`76` splits / `118` rej / `756` specks).
+    - **`Unet-GPU-AMP` (Strat-100):** `1L IoU 0.4373 -> 0.5827 (+0.145)`, **`1L Dice 0.6085 -> 0.7363 (+12.8 pts)`**, **`bleed 17.58% -> 1.42% (-91.9%)`**, **`empty FP 23.5% -> 11.8% (-50%)`**, `clean 1L area 2,116 -> 2,321 px`.
+    - **`MaskTerial` (+`69.2 ms/tile` L2B, Touching 59):** `1L IoU 0.6517 -> 0.6282`, `1L Dice 0.7891 -> 0.7716`, `P 0.892 -> 0.910`, `R 0.707 -> 0.670`, **`bleed 1.96% -> 0.76% (-61.2%)`**, **`merge contam 8.6% -> 4.7% (-45.3%)`**, `cleanliness 0.490 -> 0.529` (`22` splits / `3` rej / `28` specks).
+    - **`MaskTerial` (Strat-100):** `1L IoU 0.7725 -> 0.7285`, `1L Dice 0.8717 -> 0.8429`, `P 0.854 -> 0.902`, `R 0.890 -> 0.792`, **`bleed 2.50% -> 0.04% (-98.4%)`**, `cleanliness 0.497 -> 0.565`, `empty FP 5.9% -> 5.9%`.
+  - Saved `results/benchmarks/terrace_ablation.json` and `results/benchmarks/terrace_ablation.png` (`FIG-06`, visually verified: surgical 1L/2L terrace splits on `MaskTerial` rows 3–4, `bleed 27.6% -> 0.4%` and `16.1% -> 0.5%`).
+
+## 9. Locked 6-Layer Architecture & Day 1–11 Roadmap
 - [x] **Day 1 (Dec 31):** Native Windows GPU env + Zenodo data/weights + `scripts/01_inspect_data.py` EDA.
 - [x] **Day 2 (Jan 1):** `scripts/02_audit_duplicates.py` + **Layer 0** (`src/adapters/`) + **Layer 1** (`src/preflight/`) + MaskTerial GPU smoke test (`scripts/03_smoke_maskterial.py`). *(Note: private GitHub repo push tracked separately.)*
 - [x] **Day 3 (Jan 2):** **Layer 2A** PyTorch U-Net training (`scripts/04_train_unet.py`) + ONNX CPU export & latency benchmark (`scripts/05_export_onnx.py`).
 - [x] **Day 4 (Jan 3):** **Layer 2A** Unified `BaseDetector` wrapping MaskTerial GPU, 2DMatGMM, and U-Net GPU/ONNX + full leakage-free H/M/L & cross-setup benchmarks (`scripts/06a_verify_detectors.py`, `scripts/06_benchmark_detectors.py`, `FIG-05`).
-- [ ] **Day 5 (Jan 4):** **Layer 2B** Sub-Flake Terrace & Cleanliness Decomposer (`src/terrace/`) + touching-terrace ablation (`scripts/07_ablate_terrace.py`).
+- [x] **Day 5 (Jan 4):** **Layer 2B** Sub-Flake Terrace & Cleanliness Decomposer (`src/terrace/`) + touching-terrace ablation (`scripts/07_ablate_terrace.py`, `FIG-06`).
 - [ ] **Day 6 (Jan 5):** **Layer 3A** Overlap-aware tile stitcher + inscribed clean rectangles (beams) & circles (Corbino disks) + bulk-graphite clearance (`src/metrology/`).
 - [ ] **Day 7 (Jan 6):** **Layer 3B** Marker-Free 3-Zoom Constellation Finder Cards (`src/metrology/finder_cards.py`).
 - [ ] **Day 8 (Jan 7):** **Layer 4** Raman/AFM Active Verification Queue + Bootstrap Yield Analytics (`src/calibration/`).

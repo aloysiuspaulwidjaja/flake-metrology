@@ -107,6 +107,10 @@ Leakage-free reference substrate RGB (`[114.51, 105.30, 163.24]`) computed stric
 
 ![Interactive Streamlit Cleanroom Inspector](docs/assets/demo_streamlit_app.png)
 
+
+https://github.com/user-attachments/assets/4887cf8c-44a2-4552-b69b-0af5cb08bcdd
+
+
 - **Offline Static HTML Chip Report (`src/reporting/html_report.py`):** Generates a single self-contained HTML file with inline CSS, explicit `(µm)` column units, ranked Raman/AFM queue table, base64-embedded 3-zoom Finder Cards, and reproducibility footer — **zero external CDNs**.
 - **Interactive Streamlit App (`app.py`):** Supports sample tiles or uploaded PNG/JPG, detector switching (`U-Net ONNX (CPU)` default, `U-Net GPU (AMP)`, `MaskTerial (GPU)`) with automatic VRAM cleanup between GPU models, Layer 1/2B toggles, `DeviceSpec` sliders, Finder Card PNG download, and signed RGB contrast heatmaps.
 

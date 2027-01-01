@@ -1,11 +1,17 @@
-# Flake-Metrology: Graphite In, Device Out
+# Flake-Metrology: Machine Learning Optical Metrology for 2D Materials
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
 ![Tests](https://img.shields.io/badge/pytest-6%2F6%20passing%20CPU-brightgreen)
 ![License](https://img.shields.io/badge/License-MIT-teal)
 ![ONNX](https://img.shields.io/badge/Inference-ONNX%20CPU%20%7C%20CUDA%206GB-purple)
 
-An end-to-end, material-agnostic optical microscopy metrology pipeline that turns raw motorized-stage bright-field tiles into lithography-ready 2D quantum device blueprints (max inscribed suspended beams & Corbino disks), unambiguous `K ≥ 3` marker-free Finder Cards, and active Raman/AFM verification queues. Engineered for **zero cross-split leakage**, **6 GB laptop GPU safety**, and **pure CPU portability** via ONNX Runtime.
+Flake-Metrology automates cleanroom screening of exfoliated 2D materials (graphene and hBN) from raw bright-field optical microscope tiles to fabrication-ready device blueprints. It finds clean monolayers, checks whether a usable device actually fits inside them, builds marker-free navigation maps for returning to the same flake on other tools, and prioritizes Raman/AFM verification—running on either a laptop GPU or a standard CPU.
+
+### What It Solves in the Cleanroom
+
+- **Automated Flake Search & Layer Triage:** Corrects uneven microscope lighting and segments mono- and few-layer flakes (graphene and hBN) using pluggable machine learning models on either a laptop GPU or pure CPU.
+- **Device-Ready Geometry, Not Just Masks:** Splits attached bilayer/multilayer terraces off monolayers and computes the largest clean suspended-beam rectangle, Corbino disk, and bulk-graphite clearance for lithography.
+- **Marker-Free Navigation & Raman/AFM Triage:** Generates printable 3-zoom Constellation Finder Cards using nearby bulk flakes as landmarks (`K ≥ 3`) and prioritizes which flakes to verify first on Raman/AFM.
 
 ![Hero 3-Zoom Cleanroom Finder Card](docs/assets/fig07_hero_finder_card.png)
 *FIG-07 — Rank #3 showcase flake (`167ba62c-356`, `Real_GrapheneH/test`): `12.75 × 6.75 µm` inscribed beam, `D = 9.50 µm` Corbino disk, `13.3 µm` bulk-graphite clearance, `K = 3` prominent bulk landmarks, `Usability 90.0 / 100`, `SPEC PASS` (`nominal 0.25 µm/px`).*

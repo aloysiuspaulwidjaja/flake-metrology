@@ -60,7 +60,7 @@ def generate_chip_report_html(
       <div class="kpi-card">
         <div class="kpi-label">Pipeline Config</div>
         <div class="kpi-value kpi-sm">{det_label}</div>
-        <div class="kpi-sub">L1 Norm: <b>{l1_state}</b> &bull; L2B Terrace: <b>{l2b_state}</b></div>
+        <div class="kpi-sub">Flat-Field: <b>{l1_state}</b> &bull; Terrace Split: <b>{l2b_state}</b></div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Total 1L Flakes</div>
@@ -73,9 +73,9 @@ def generate_chip_report_html(
         <div class="kpi-sub">Meets Beam/Corbino &amp; Clearance</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">K &ge; 3 Reloc-Ready</div>
+        <div class="kpi-label">Finder-Ready (K &ge; 3)</div>
         <div class="kpi-value">{k3_ready}</div>
-        <div class="kpi-sub">Unambiguous Marker-Free Triangulation</div>
+        <div class="kpi-sub">Unambiguous 3-landmark navigation</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Scale Provenance</div>
@@ -91,11 +91,15 @@ def generate_chip_report_html(
         for idx, c in enumerate(candidates, start=1):
             rank = int(c.get("priority_rank", idx))
             role_raw = str(c.get("queue_role", "unassigned"))
-            role_cls = (
-                "badge-exploit"
-                if role_raw == "exploit_device"
-                else ("badge-explore" if role_raw == "explore_uncertain" else "badge-neutral")
-            )
+            if role_raw == "exploit_device":
+                role_cls = "badge-exploit"
+                role_label = "Priority Device"
+            elif role_raw == "explore_uncertain":
+                role_cls = "badge-explore"
+                role_label = "Verify Uncertain"
+            else:
+                role_cls = "badge-neutral"
+                role_label = role_raw
             tile_id_s = html.escape(str(c.get("tile_id", "")))
             tile_short = tile_id_s[:14] + ("…" if len(str(c.get("tile_id", ""))) > 14 else "")
             flake_id = int(c.get("flake_id", 0))
@@ -120,7 +124,7 @@ def generate_chip_report_html(
             rows_html_parts.append(
                 f"<tr>"
                 f"<td class=\"num\">{rank}</td>"
-                f"<td><span class=\"badge {role_cls}\">{html.escape(role_raw)}</span></td>"
+                f"<td><span class=\"badge {role_cls}\">{html.escape(role_label)}</span></td>"
                 f"<td class=\"mono\" title=\"{tile_id_s}\">{tile_short}</td>"
                 f"<td class=\"num\">#{flake_id}</td>"
                 f"<td class=\"num\"><b>{usability}</b></td>"
@@ -145,7 +149,7 @@ def generate_chip_report_html(
                 <th class="num">Cleanliness</th>
                 <th class="num">Beam L&times;W (&micro;m)</th>
                 <th class="num">Corbino D (&micro;m)</th>
-                <th class="num">Bulk Clr (&micro;m)</th>
+                <th class="num">Bulk Clearance (&micro;m)</th>
                 <th class="num">K</th>
                 <th class="center">Spec</th>
               </tr>

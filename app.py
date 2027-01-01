@@ -85,7 +85,7 @@ def _release_gpu_detector() -> None:
 
 def _get_detector(choice: str) -> BaseDetector:
     """Return requested detector while guaranteeing <= 1 GPU model in VRAM."""
-    if choice == "U-Net ONNX (CPU)":
+    if choice == "U-Net ONNX — CPU (Portable)":
         if "active_gpu_detector" in st.session_state:
             _release_gpu_detector()
         det = st.session_state.get("onnx_detector")
@@ -98,9 +98,9 @@ def _get_detector(choice: str) -> BaseDetector:
         return st.session_state["active_gpu_detector"]
 
     _release_gpu_detector()
-    if choice == "U-Net GPU (AMP)":
+    if choice == "U-Net — GPU (Fast)":
         det = UnetFlakeDetector(UNET_PT_PATH, device="cuda", use_amp=True)
-    elif choice == "MaskTerial (GPU)":
+    elif choice == "MaskTerial — GPU (Highest Accuracy)":
         det = MaskTerialDetector(device="cuda")
     else:
         raise ValueError(f"Unsupported detector choice: {choice}")
@@ -178,7 +178,7 @@ def _render_contrast_figure(contrast_map: np.ndarray) -> plt.Figure:
 def main() -> None:
     st.set_page_config(page_title="Flake-Metrology Demo", layout="wide")
     st.title("2D-Material Optical Metrology Pipeline")
-    st.caption("Graphite in, quantum-device blueprint out — Layers 1 → 5 interactive cleanroom inspector.")
+    st.caption("Machine learning optical metrology and cleanroom device triage for 2D materials (graphene, hBN).")
 
     # --- Sidebar Controls ---
     st.sidebar.header("Pipeline Controls")
@@ -211,20 +211,68 @@ def main() -> None:
                 rgb_u8 = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
                 tile_id = Path(uploaded.name).stem
 
-    det_options = ["U-Net ONNX (CPU)"]
+    det_options = ["U-Net ONNX — CPU (Portable)"]
     if torch.cuda.is_available():
-        det_options.extend(["U-Net GPU (AMP)", "MaskTerial (GPU)"])
-    det_choice = st.sidebar.selectbox("Detector (Layer 2A)", det_options, index=0)
+        det_options.extend(["U-Net — GPU (Fast)", "MaskTerial — GPU (Highest Accuracy)"])
+    det_choice = st.sidebar.selectbox(
+        "Detector (Layer 2A)",
+        det_options,
+        index=0,
+        help="Choose the flake segmentation model; switching GPU models automatically frees video memory first.",
+    )
 
-    use_l1_norm = st.sidebar.toggle("Layer 1 Flat-Field Normalization", value=False)
-    use_l2b = st.sidebar.toggle("Layer 2B Terrace Decomposition", value=True)
-    pixel_size_um = st.sidebar.number_input("Pixel Scale (µm/px)", min_value=0.05, max_value=2.0, value=0.25, step=0.05)
+    use_l1_norm = st.sidebar.toggle(
+        "Layer 1 Flat-Field Normalization",
+        value=False,
+        help="Evens out microscope vignetting and lamp color shifts before detection so models transfer better across setups.",
+    )
+    use_l2b = st.sidebar.toggle(
+        "Layer 2B Terrace Decomposition",
+        value=True,
+        help="Splits attached thicker bilayer or multilayer terraces off monolayer regions and removes small dust specks.",
+    )
+    pixel_size_um = st.sidebar.number_input(
+        "Pixel Scale (µm/px)",
+        min_value=0.05,
+        max_value=2.0,
+        value=0.25,
+        step=0.05,
+        help="Physical microscope calibration converting image pixels into micrometers for device sizing and clearances.",
+    )
 
     st.sidebar.subheader("DeviceSpec Thresholds")
-    min_beam_l = st.sidebar.slider("Min Beam Length (µm)", 1.0, 15.0, 4.0, 0.5)
-    min_beam_w = st.sidebar.slider("Min Beam Width (µm)", 0.5, 8.0, 1.5, 0.25)
-    min_corb_d = st.sidebar.slider("Min Corbino Diameter (µm)", 1.0, 15.0, 4.0, 0.5)
-    min_bulk_c = st.sidebar.slider("Min Bulk Clearance (µm)", 0.5, 10.0, 2.0, 0.5)
+    min_beam_l = st.sidebar.slider(
+        "Min Beam Length (µm)",
+        1.0,
+        15.0,
+        4.0,
+        0.5,
+        help="Minimum length of a clean monolayer rectangle required to pattern a suspended beam or Hall bar.",
+    )
+    min_beam_w = st.sidebar.slider(
+        "Min Beam Width (µm)",
+        0.5,
+        8.0,
+        1.5,
+        0.25,
+        help="Minimum width of a clean monolayer rectangle required for reliable device fabrication and contacts.",
+    )
+    min_corb_d = st.sidebar.slider(
+        "Min Corbino Diameter (µm)",
+        1.0,
+        15.0,
+        4.0,
+        0.5,
+        help="Minimum diameter of an obstacle-free circular monolayer region for a Corbino disk device.",
+    )
+    min_bulk_c = st.sidebar.slider(
+        "Min Bulk Clearance (µm)",
+        0.5,
+        10.0,
+        2.0,
+        0.5,
+        help="Minimum safe distance from the patterned device footprint to thick graphite chunks or debris.",
+    )
 
     if rgb_u8 is None:
         st.info("Select a sample tile or upload a PNG/JPG optical microscope image in the sidebar to begin.")
